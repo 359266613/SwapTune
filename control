@@ -2,7 +2,7 @@ Package: com.axs.swaptune
 Name: SwapTune
 Version: 5.2.0
 Architecture: iphoneos-arm
-Description: Read-only swap and memory diagnostics with a Settings panel.
+Description: Tune iOS swap and memorystatus: sysctl knobs, verified kernel writes, swap capacity, process band protection and a boot daemon.
 Maintainer: Axs
 Author: Axs
 Section: Axs-Tweaks

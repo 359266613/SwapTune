@@ -79,6 +79,7 @@ jobs:
 
       - name: Build Package
         run: |
+          chmod 755 layout/DEBIAN/postinst layout/DEBIAN/prerm
           sh build.sh "${{ matrix.build_variant }}"
           echo "=== .deb files ==="
           find ./packages -name "*.deb" -type f
@@ -90,11 +91,14 @@ jobs:
           test "$#" -eq 1
           test "$(dpkg-deb -f "$1" Package)" = com.axs.swaptune
           test "$(dpkg-deb -f "$1" Architecture)" = iphoneos-arm64
+          dpkg-deb -f "$1" Depends | grep -q preferenceloader
           dpkg-deb -I "$1"
           dpkg-deb -c "$1"
           inspect="$(mktemp -d)"
           trap 'rm -rf "$inspect"' EXIT
           dpkg-deb -x "$1" "$inspect/data"
+          dpkg-deb -e "$1" "$inspect/control"
+
           test -x "$inspect/data/var/jb/usr/bin/swaptune"
           xcrun lipo "$inspect/data/var/jb/usr/bin/swaptune" -verify_arch arm64 arm64e
           bundle=var/jb/Library/PreferenceBundles/AxsSwapTunePrefs.bundle
@@ -104,6 +108,21 @@ jobs:
           test -f "$inspect/data/$bundle/AxsSwapTuneRoot.plist"
           test -f "$inspect/data/$bundle/icon@2x.png"
           test -f "$inspect/data/var/jb/Library/PreferenceLoader/Preferences/AxsSwapTunePrefs.plist"
+          daemon=var/jb/Library/LaunchDaemons/com.axs.swaptune.apply.plist
+          test -f "$inspect/data/$daemon"
+          test "$(plutil -extract Label raw -o - "$inspect/data/$daemon")" = com.axs.swaptune.apply
+          test "$(plutil -extract ProgramArguments.1 raw -o - "$inspect/data/$daemon")" = watch
+
+          data_files="$(cd "$inspect/data" && find . ! -type d | sed 's|^\./||')"
+          if printf '%s\n' "$data_files" | grep -Ev '^(var/jb/usr/bin/swaptune|var/jb/Library/LaunchDaemons/com\.axs\.swaptune\.apply\.plist|var/jb/Library/PreferenceBundles/AxsSwapTunePrefs\.bundle/(AxsSwapTunePrefs|Info\.plist|AxsSwapTuneRoot\.plist|icon@2x\.png)|var/jb/Library/PreferenceLoader/Preferences/AxsSwapTunePrefs\.plist)$'; then
+            exit 1
+          fi
+          test -x "$inspect/control/postinst"
+          test -x "$inspect/control/prerm"
+          control_files="$(cd "$inspect/control" && find . ! -type d | sed 's|^\./||')"
+          if printf '%s\n' "$control_files" | grep -Ev '^(control|md5sums|postinst|prerm)$'; then
+            exit 1
+          fi
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4

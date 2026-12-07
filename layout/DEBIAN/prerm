@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stop the apply daemon before the package's files go.
+set -u
+
+LABEL="com.axs.swaptune.apply"
+launchctl bootout "system/$LABEL" >/dev/null 2>&1 || true
+launchctl bootout "user/501/$LABEL" >/dev/null 2>&1 || true
+exit 0

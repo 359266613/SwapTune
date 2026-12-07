@@ -1,0 +1,33 @@
+#!/bin/sh
+# Point the launch daemon at the binary this package installed, then load it.
+set -u
+
+SELF="$0"
+PREFIX=""
+case "$SELF" in
+    */Library/dpkg/info/*) PREFIX="${SELF%/Library/dpkg/info/*}" ;;
+esac
+
+# Sileo may run the script from a temporary copy; fall back to the two real
+# layouts (rootless /var/jb, rootful /) when the computed prefix has no tool.
+if [ ! -x "$PREFIX/usr/bin/swaptune" ]; then
+    PREFIX=""
+    if [ -x /var/jb/usr/bin/swaptune ]; then
+        PREFIX=/var/jb
+    fi
+fi
+BIN="$PREFIX/usr/bin/swaptune"
+PLIST="$PREFIX/Library/LaunchDaemons/com.axs.swaptune.apply.plist"
+
+if [ -x "$BIN" ] && [ -f "$PLIST" ]; then
+    /usr/bin/plutil -replace ProgramArguments.0 -string "$BIN" "$PLIST" >/dev/null 2>&1 ||
+        sed -i '' "s|/var/jb/usr/bin/swaptune|$BIN|" "$PLIST" >/dev/null 2>&1 || true
+fi
+
+launchctl bootout "system/com.axs.swaptune.apply" >/dev/null 2>&1 || true
+launchctl bootout "user/501/com.axs.swaptune.apply" >/dev/null 2>&1 || true
+if [ -f "$PLIST" ]; then
+    launchctl bootstrap system "$PLIST" >/dev/null 2>&1 || true
+    launchctl enable "system/com.axs.swaptune.apply" >/dev/null 2>&1 || true
+fi
+exit 0
