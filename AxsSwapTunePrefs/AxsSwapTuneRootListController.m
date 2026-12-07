@@ -621,9 +621,6 @@ static STPrefsProcessState STPrefsProcessStateFor(NSArray<NSString *> *identifie
     return gProcessState;
 }
 
-@interface AxsSwapTuneRootListController : PSListController
-@end
-
 // 04:15 from the ISO-8601 stamp the daemon writes.
 static NSString *STPrefsShortTime(id text) {
     if (![text isKindOfClass:NSString.class]) {
