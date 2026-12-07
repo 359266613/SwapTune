@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>title</key><string>SwapTune</string>
+    <key>items</key>
+    <array>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>设备信息</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>机型</string><key>key</key><string>model</string><key>get</key><string>axsSwapTuneValue:</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>系统版本</string><key>key</key><string>build</string><key>get</key><string>axsSwapTuneValue:</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>Darwin 内核</string><key>key</key><string>darwin</string><key>get</key><string>axsSwapTuneValue:</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>物理内存</string><key>key</key><string>memory</string><key>get</key><string>axsSwapTuneValue:</string></dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Swap 状态</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>总容量</string><key>key</key><string>swapTotal</string><key>get</key><string>axsSwapTuneValue:</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>已使用</string><key>key</key><string>swapUsed</string><key>get</key><string>axsSwapTuneValue:</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>可用</string><key>key</key><string>swapAvailable</string><key>get</key><string>axsSwapTuneValue:</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>整 App 换出（只读）</string><key>key</key><string>swapAllApps</string><key>get</key><string>axsSwapTuneValue:</string></dict>
+    </array>
+</dict>
+</plist>
