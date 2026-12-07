@@ -744,9 +744,52 @@ static NSDictionary *STPrefsStatusNow(void) {
     return cached;
 }
 
-// The daemon's last pass as it wrote it down: the state the kernel was left in,
-// not the rows this pane just stored.
+// One tag from the tool's status file as the sentence a person reads there.
+static NSString *STPrefsSwapReason(id tag) {
+    if (![tag isKindOfClass:NSString.class] || [tag length] == 0) {
+        return @"状态未知";
+    }
+    if ([tag isEqualToString:@"applied"]) {
+        return @"已写入";
+    }
+    if ([tag isEqualToString:@"disabled"]) {
+        return @"未写入（功能已停用）";
+    }
+    if ([tag isEqualToString:@"no-triple"]) {
+        return @"未定位三元组";
+    }
+    if ([tag isEqualToString:@"no-pair"]) {
+        return @"未定位文件数配置";
+    }
+    if ([tag isEqualToString:@"refused"]) {
+        return @"写入被拒";
+    }
+    if ([tag isEqualToString:@"shrink"]) {
+        return @"缩容需重启才生效";
+    }
+    if ([tag isEqualToString:@"range"]) {
+        return @"档位超出 1–32 个文件";
+    }
+    if ([tag isEqualToString:@"dry-run"]) {
+        return @"仅试运行";
+    }
+    return tag;
+}
+
+// When the daemon last finished a pass. The build says which daemon wrote it,
+// and the two rows below carry what happened in that pass.
 - (id)applyStatusText:(PSSpecifier *)specifier {
+    NSDictionary *status = STPrefsStatusNow();
+    if (status == nil) {
+        return @"尚无记录";
+    }
+    return STPrefsShortTime(status[@"takenAt"]);
+}
+
+// The memorystatus targets on their own: applied/pending/unknown compare the ten
+// kernel knobs with their targets. They say nothing about the swap items below,
+// which is what the single "2 项失败 · 10/10 已生效" line used to blur.
+- (id)memoryStatusText:(PSSpecifier *)specifier {
     NSDictionary *status = STPrefsStatusNow();
     if (status == nil) {
         return @"尚无记录";
@@ -754,22 +797,63 @@ static NSDictionary *STPrefsStatusNow(void) {
     int applied = [status[@"applied"] intValue];
     int pending = [status[@"pending"] intValue];
     int unknown = [status[@"unknown"] intValue];
-    int failures = [status[@"failures"] intValue];
+    int failures = [status[@"memorystatusFailures"] intValue];
     int total = applied + pending + unknown;
-    NSString *when = STPrefsShortTime(status[@"takenAt"]);
-    if (failures > 0) {
-        return [NSString stringWithFormat:@"%d 项失败 · %d/%d 已生效 · %@", failures,
-                                          applied, total, when];
-    }
+    NSString *head = failures > 0
+        ? [NSString stringWithFormat:@"%d 项失败", failures] : @"0 失败";
     if (pending > 0) {
-        return [NSString stringWithFormat:@"%d/%d 已生效，%d 待生效 · %@", applied, total,
-                                          pending, when];
+        return [NSString stringWithFormat:@"%@ · %d/%d 已生效，%d 待生效", head, applied,
+                                          total, pending];
     }
     if (unknown > 0) {
-        return [NSString stringWithFormat:@"%d/%d 已生效，%d 无法读取 · %@", applied,
-                                          total, unknown, when];
+        return [NSString stringWithFormat:@"%@ · %d/%d 已生效，%d 无法读取", head, applied,
+                                          total, unknown];
     }
-    return [NSString stringWithFormat:@"%d/%d 已生效 · %@", applied, total, when];
+    return [NSString stringWithFormat:@"%@ · %d/%d 已生效", head, applied, total];
+}
+
+// The two swap items, each with the reason the tool recorded: a disabled write
+// and an unlocated triple are different problems and neither is a regression.
+// A status file from an earlier build carries no tags, so fall back to the count.
+- (id)swapApplyText:(PSSpecifier *)specifier {
+    NSDictionary *status = STPrefsStatusNow();
+    if (status == nil) {
+        return @"尚无记录";
+    }
+    id reclaim = status[@"swapReclaim"];
+    id config = [status[@"swapConfig"] isKindOfClass:NSDictionary.class]
+        ? status[@"swapConfig"][@"result"] : nil;
+    if (![reclaim isKindOfClass:NSString.class] && ![config isKindOfClass:NSString.class]) {
+        int failures = [status[@"swapFailures"] intValue];
+        return failures > 0
+            ? [NSString stringWithFormat:@"%d 项未写入（旧记录，无原因）", failures]
+            : @"全部已写入";
+    }
+    return [NSString stringWithFormat:@"回收阈值%@ · 文件数%@", STPrefsSwapReason(reclaim),
+                                      STPrefsSwapReason(config)];
+}
+
+// Where the capacity the daemon applied came from. "默认值" must not look like a
+// choice the user made, which is what the pane could not tell before.
+- (id)settingsSourceText:(PSSpecifier *)specifier {
+    NSDictionary *status = STPrefsStatusNow();
+    id source = [status isKindOfClass:NSDictionary.class] ? status[@"settingsSource"] : nil;
+    if (![source isKindOfClass:NSString.class] || [source length] == 0) {
+        return @"未知（旧记录）";
+    }
+    if ([source isEqualToString:@"json"]) {
+        return @"面板设置文件";
+    }
+    if ([source isEqualToString:@"plist"]) {
+        return @"旧版偏好文件";
+    }
+    if ([source isEqualToString:@"cfprefs"]) {
+        return @"偏好域（旧版）";
+    }
+    if ([source isEqualToString:@"default"]) {
+        return @"默认值";
+    }
+    return source;
 }
 
 // Which build the daemon is running, so a report can say what "最近套用结果"

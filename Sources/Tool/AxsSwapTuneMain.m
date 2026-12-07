@@ -969,13 +969,20 @@ static NSString *STSettingsJSONPath(void) {
             [@(AXS_SWAPTUNE_PACKAGE_ID) stringByAppendingString:@".settings.json"]];
 }
 
-static id STSettingObject(NSString *key) {
+// The same read, also saying where the value came from: the pane's own file,
+// the preferences plist a build before it wrote, the preferences domain, or
+// nowhere (the caller's fallback). The pane shows this so a default cannot pass
+// for a value the user chose.
+static id STSettingObjectFrom(NSString *key, NSString **source) {
     NSData *json = [NSData dataWithContentsOfFile:STSettingsJSONPath()];
     if (json) {
         id object = [NSJSONSerialization JSONObjectWithData:json options:0 error:NULL];
         if ([object isKindOfClass:NSDictionary.class]) {
             id value = ((NSDictionary *)object)[key];
             if (value) {
+                if (source) {
+                    *source = @"json";
+                }
                 return value;
             }
         }
@@ -985,12 +992,28 @@ static id STSettingObject(NSString *key) {
     NSDictionary *stored = [NSDictionary dictionaryWithContentsOfFile:STPreferencesPath()];
     id value = stored[key];
     if (value) {
+        if (source) {
+            *source = @"plist";
+        }
         return value;
     }
     CFPropertyListRef copied = CFPreferencesCopyValue(
         (__bridge CFStringRef)key, CFSTR(AXS_SWAPTUNE_PACKAGE_ID), CFSTR("mobile"),
         kCFPreferencesAnyHost);
-    return copied ? CFBridgingRelease(copied) : nil;
+    if (copied) {
+        if (source) {
+            *source = @"cfprefs";
+        }
+        return CFBridgingRelease(copied);
+    }
+    if (source) {
+        *source = @"default";
+    }
+    return nil;
+}
+
+static id STSettingObject(NSString *key) {
+    return STSettingObjectFrom(key, NULL);
 }
 
 static int STSettingInt(NSString *key, int fallback) {
@@ -1125,9 +1148,12 @@ static int STCapacityFilesSetting(void) {
 }
 
 // What the daemon's last apply did, left where the Settings pane can read it:
-// the failures it saw, the counts its own comparison found, and the swap
+// the failures it saw, the counts its own comparison found, why each swap item
+// was or was not written, where the capacity setting came from, and the swap
 // capacity both sides believe in. Written after every apply, never on a dry run.
-static void STWriteApplyStatus(int failures, int memoryStatusFailures, int swapFailures) {
+static void STWriteApplyStatus(int failures, int memoryStatusFailures, int swapFailures,
+                               NSString *reclaimResult, NSString *configResult,
+                               NSString *settingsSource) {
     NSMutableArray *rows = [NSMutableArray array];
     STStatusCounts counts;
     STStatusCollect(rows, &counts);
@@ -1143,6 +1169,16 @@ static void STWriteApplyStatus(int failures, int memoryStatusFailures, int swapF
         @"failures": @(failures),
         @"memorystatusFailures": @(memoryStatusFailures),
         @"swapFailures": @(swapFailures),
+        // One tag per swap item, so the pane can name the reason instead of only
+        // repeating a count: "disabled", "no-triple", "no-pair", "refused",
+        // "shrink", "range", "dry-run" or "applied".
+        @"swapReclaim": reclaimResult ?: @"unknown",
+        @"swapConfig": @{
+            @"result": configResult ?: @"unknown",
+            @"wanted": @(STCapacityFilesSetting()),
+            @"kernelFiles": @(kernelFiles),
+        },
+        @"settingsSource": settingsSource ?: @"unknown",
         @"applied": @(counts.applied),
         @"pending": @(counts.pending),
         @"unknown": @(counts.unknown),
@@ -1343,8 +1379,12 @@ static int STApplyRun(BOOL dryRun) {
     }
     if (!dryRun) {
         // The pane shows this instead of guessing from the settings it stored.
+        NSString *settingsSource = nil;
+        STSettingObjectFrom(@"capacity_mb", &settingsSource);
         STWriteApplyStatus(failures, memoryStatusFailures,
-                           failures - memoryStatusFailures);
+                           failures - memoryStatusFailures,
+                           STLocateSwapReclaimResult(), STLocateSwapConfigResult(),
+                           settingsSource);
     }
     return failures == 0 ? EX_OK : EX_SOFTWARE;
 }

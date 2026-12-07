@@ -78,9 +78,33 @@
 			<key>cell</key>
 			<string>PSTitleValueCell</string>
 			<key>label</key>
-			<string>最近套用结果</string>
+			<string>最近套用</string>
 			<key>get</key>
 			<string>applyStatusText:</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSTitleValueCell</string>
+			<key>label</key>
+			<string>内存策略项</string>
+			<key>get</key>
+			<string>memoryStatusText:</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSTitleValueCell</string>
+			<key>label</key>
+			<string>Swap 上限项</string>
+			<key>get</key>
+			<string>swapApplyText:</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSTitleValueCell</string>
+			<key>label</key>
+			<string>配置来源</string>
+			<key>get</key>
+			<string>settingsSourceText:</string>
 		</dict>
 		<dict>
 			<key>cell</key>

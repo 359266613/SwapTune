@@ -810,12 +810,27 @@ static unsigned STLocSwapDerivedFiles(void) {
     return total ? (unsigned)((total + perFile - 1) / perFile) : 0;
 }
 
+// Why the reclaim threshold and the file-count ceiling were or were not
+// written, handed to the status file so the pane can name the reason instead of
+// only counting a failure.
+static NSString *gReclaimResult;
+static NSString *gConfigResult;
+
+NSString *STLocateSwapReclaimResult(void) {
+    return gReclaimResult;
+}
+
+NSString *STLocateSwapConfigResult(void) {
+    return gConfigResult;
+}
+
 // "Never reclaim a swap file": both thresholds in the triple go to UINT64_MAX,
 // which is what the guide targets. Each write is read back, and the original is
 // put back if the kernel did not keep it.
 int STLocateSwapNoReclaim(BOOL dryRun) {
     if (!dryRun) {
         fprintf(stderr, "swaptune: swap reclaim threshold writes are disabled\n");
+        gReclaimResult = @"disabled";
         return 2;
     }
     if (!STLocPrepare()) {
@@ -827,6 +842,7 @@ int STLocateSwapNoReclaim(BOOL dryRun) {
     uint64_t third = 0;
     if (!STLocFindSwapTriple(&triple, &first, &second, &third, STLocSwapDerivedFiles())) {
         printf("no swap triple found; nothing written\n");
+        gReclaimResult = @"no-triple";
         return 2;
     }
     printf("triple at 0x%016llx: hiwater %llu, reclaim %llu, minimum %llu\n",
@@ -834,6 +850,7 @@ int STLocateSwapNoReclaim(BOOL dryRun) {
            (unsigned long long)third);
     if (second == UINT64_MAX && third == UINT64_MAX) {
         printf("both thresholds are already UINT64_MAX\n");
+        gReclaimResult = @"applied";
         return 0;
     }
     if (dryRun) {
@@ -841,6 +858,7 @@ int STLocateSwapNoReclaim(BOOL dryRun) {
                "0x%016llx\n",
                (unsigned long long)second, triple + 8,
                (unsigned long long)third, triple + 16);
+        gReclaimResult = @"dry-run";
         return 0;
     }
 
@@ -849,6 +867,7 @@ int STLocateSwapNoReclaim(BOOL dryRun) {
     for (int index = 0; index < 2; index++) {
         if (!STLocWrite64Inside(targets[index], UINT64_MAX)) {
             printf("write at 0x%016llx refused\n", targets[index]);
+            gReclaimResult = @"refused";
             return 1;
         }
         uint64_t after = 0;
@@ -856,11 +875,13 @@ int STLocateSwapNoReclaim(BOOL dryRun) {
             printf("write at 0x%016llx did not stick (%llu); restoring\n",
                    targets[index], (unsigned long long)after);
             STLocWrite64Inside(targets[index], originals[index]);
+            gReclaimResult = @"refused";
             return 1;
         }
         printf("0x%016llx: %llu -> UINT64_MAX (verified)\n", targets[index],
                (unsigned long long)originals[index]);
     }
+    gReclaimResult = @"applied";
     return 0;
 }
 
@@ -869,6 +890,7 @@ int STLocateSwapNoReclaim(BOOL dryRun) {
 int STLocateSwapRestoreReclaim(BOOL dryRun) {
     if (!dryRun) {
         fprintf(stderr, "swaptune: swap reclaim threshold writes are disabled\n");
+        gReclaimResult = @"disabled";
         return 2;
     }
     if (!STLocPrepare()) {
@@ -880,6 +902,7 @@ int STLocateSwapRestoreReclaim(BOOL dryRun) {
     uint64_t third = 0;
     if (!STLocFindSwapTriple(&triple, &first, &second, &third, STLocSwapDerivedFiles())) {
         printf("no swap triple found; nothing written\n");
+        gReclaimResult = @"no-triple";
         return 2;
     }
     uint64_t wantSecond = first * 34 / 10;
@@ -890,12 +913,14 @@ int STLocateSwapRestoreReclaim(BOOL dryRun) {
     if (second == wantSecond && third == wantThird) {
         printf("thresholds are already the factory ratio (%llu / %llu)\n",
                (unsigned long long)wantSecond, (unsigned long long)wantThird);
+        gReclaimResult = @"applied";
         return 0;
     }
     if (dryRun) {
         printf("dry run: would write %llu over %llu and %llu over %llu\n",
                (unsigned long long)wantSecond, (unsigned long long)second,
                (unsigned long long)wantThird, (unsigned long long)third);
+        gReclaimResult = @"dry-run";
         return 0;
     }
     uint64_t targets[2] = { triple + 8, triple + 16 };
@@ -904,6 +929,7 @@ int STLocateSwapRestoreReclaim(BOOL dryRun) {
     for (int index = 0; index < 2; index++) {
         if (!STLocWrite64Inside(targets[index], wanted[index])) {
             printf("write at 0x%016llx refused\n", targets[index]);
+            gReclaimResult = @"refused";
             return 1;
         }
         uint64_t after = 0;
@@ -911,11 +937,13 @@ int STLocateSwapRestoreReclaim(BOOL dryRun) {
             printf("write at 0x%016llx did not stick (%llu); restoring\n",
                    targets[index], (unsigned long long)after);
             STLocWrite64Inside(targets[index], originals[index]);
+            gReclaimResult = @"refused";
             return 1;
         }
         printf("0x%016llx: %llu -> %llu (verified)\n", targets[index],
                (unsigned long long)originals[index], (unsigned long long)after);
     }
+    gReclaimResult = @"applied";
     return 0;
 }
 
@@ -926,6 +954,7 @@ int STLocateSwapSetConfig(uint32_t files, BOOL dryRun) {
     // 32 files is 4 GiB, the bound the original tool uses.
     if (files < 1 || files > 32) {
         printf("a config of %u files is outside 1...32\n", files);
+        gConfigResult = @"range";
         return 2;
     }
     if (!STLocPrepare()) {
@@ -936,6 +965,7 @@ int STLocateSwapSetConfig(uint32_t files, BOOL dryRun) {
     uint64_t triple = 0;
     if (!STLocFindSwapTriple(&triple, NULL, NULL, NULL, derived)) {
         printf("no swap triple found; nothing written\n");
+        gConfigResult = @"no-triple";
         return 2;
     }
     uint64_t pairAddress = 0;
@@ -943,6 +973,7 @@ int STLocateSwapSetConfig(uint32_t files, BOOL dryRun) {
     uint32_t current = 0;
     if (!STLocFindSwapConfig(triple, derived, &pairAddress, &config, &current)) {
         printf("no (config, files) pair matching %u file(s); nothing written\n", derived);
+        gConfigResult = @"no-pair";
         return 2;
     }
     printf("config pair at 0x%016llx: config %u, files %u (capacity says %u)\n",
@@ -950,28 +981,34 @@ int STLocateSwapSetConfig(uint32_t files, BOOL dryRun) {
     if (files < current) {
         printf("the %u file(s) already in use cannot be given back; apply %u files "
                "after the next reboot\n", current, files);
+        gConfigResult = @"shrink";
         return STLocateSwapSkipped;
     }
     if (config == files) {
         printf("already %u\n", files);
+        gConfigResult = @"applied";
         return 0;
     }
     if (dryRun) {
         printf("dry run: would write %u over %u at 0x%016llx\n", files, config, pairAddress);
+        gConfigResult = @"dry-run";
         return 0;
     }
     if (!STLocateWrite32(pairAddress, files)) {
         printf("write refused\n");
+        gConfigResult = @"refused";
         return 1;
     }
     uint32_t after[2] = { 0, 0 };
     if (!STLocRead(pairAddress, after, sizeof(after)) || after[0] != files) {
         printf("write did not stick (config %u); restoring %u\n", after[0], config);
         STLocateWrite32(pairAddress, config);
+        gConfigResult = @"refused";
         return 1;
     }
     printf("0x%016llx: config %u -> %u, files %u (verified)\n", pairAddress, config,
            after[0], after[1]);
+    gConfigResult = @"applied";
     return 0;
 }
 

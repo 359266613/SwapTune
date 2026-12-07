@@ -1,3 +1,5 @@
 /.theos/
 /packages/
 /AxsSwapTunePrefs/.theos/
+*.jpg
+*.md

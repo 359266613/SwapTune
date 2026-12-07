@@ -33,6 +33,12 @@ int STLocateSwapSetConfig(uint32_t files, BOOL dryRun);
 /// Puts the two thresholds back to the factory ratio of the hiwater mark.
 int STLocateSwapRestoreReclaim(BOOL dryRun);
 
+/// What the last swap write decided, for the status file the pane reads:
+/// "applied", "disabled", "no-triple", "no-pair", "refused", "shrink",
+/// "range" or "dry-run". Nil before the first call.
+NSString *STLocateSwapReclaimResult(void);
+NSString *STLocateSwapConfigResult(void);
+
 /// Resolves one knob's kernel variable and verifies it against the live sysctl
 /// value. 0 on success, 1 when the kernel layer is unavailable, 2 when the
 /// sysctl cannot be read, 3 when no variable could be verified.
