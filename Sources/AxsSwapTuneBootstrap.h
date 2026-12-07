@@ -31,8 +31,8 @@ static inline NSString *_Nullable AxsSwapTuneBootstrapRoot(void) {
 }
 
 // A bootstrap path (/Library/..., /usr/bin/x) as this binary must open it.
-static inline NSString *AxsSwapTuneBootstrapPath(NSString *path) {
-    NSString *root = AxsSwapTuneBootstrapRoot();
+static inline NSString *_Nonnull AxsSwapTuneBootstrapPath(NSString *_Nonnull path) {
+    NSString *_Nullable root = AxsSwapTuneBootstrapRoot();
     return root.length > 0 ? [root stringByAppendingString:path] : path;
 }
 
